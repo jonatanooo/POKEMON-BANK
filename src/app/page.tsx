@@ -12,6 +12,16 @@ import {
   registrarTransaccionLocalStorage,
   guardarSesionActivaLocalStorage,
 } from "@/lib/storage-atm";
+import {
+  validarCampoPin,
+  validarCampoDeposito,
+  validarCampoRetiro,
+  validarCampoPagoServicio,
+  validarFormularioCuenta,
+  mostrarDialogoError,
+  mostrarDialogoExito,
+  mostrarDialogoConfirmacion,
+} from "@/lib/validaciones-atm";
 
 type ServiceType = "login" | "main" | "depositar" | "consultar" | "retirar" | "pagar" | "historial";
 
@@ -306,13 +316,22 @@ export default function PokemonBankApp() {
     setTimeout(() => setStatusMessage(null), duration);
   };
 
-  // Inicio de sesión validando el PIN almacenado en LocalStorage
-  const handleLoginPin = () => {
+  // Inicio de sesión validando el PIN con ValidateJS y LocalStorage
+  const handleLoginPin = async () => {
+    const validacionFormato = validarCampoPin(loginPin);
+    if (!validacionFormato.esValido) {
+      playSound("error");
+      showToast(validacionFormato.mensajePrincipal, "error");
+      await mostrarDialogoError("Validación de PIN", validacionFormato.mensajePrincipal);
+      return;
+    }
+
     const validacion = validarPinLocalStorage(loginPin);
     if (!validacion.valido) {
       playSound("error");
       setLoginPin("");
       showToast(validacion.mensaje, "error");
+      await mostrarDialogoError("Acceso Denegado", validacion.mensaje);
       return;
     }
 
@@ -322,11 +341,22 @@ export default function PokemonBankApp() {
     setLoginPin("");
     setActiveScreen("main");
     showToast(`¡Bienvenido ${validacion.usuario.nombre}! Cuenta: ${validacion.usuario.numeroCuenta}`, "success");
+    await mostrarDialogoExito(
+      `¡Bienvenido, ${validacion.usuario.nombre}!`,
+      `Cuenta N.° ${validacion.usuario.numeroCuenta}\nSaldo disponible: $${validacion.usuario.saldo.toFixed(2)}`
+    );
   };
 
-  // Cerrar sesión del cajero y regresar a la pantalla de ingreso de PIN
-  const handleSalir = () => {
+  // Cerrar sesión del cajero con diálogo de confirmación SweetAlert
+  const handleSalir = async () => {
     playSound("beep");
+    const confirmar = await mostrarDialogoConfirmacion(
+      "¿Desea salir del cajero?",
+      "Se cerrará la sesión actual de su cuenta Pokémon Bank.",
+      "Sí, salir"
+    );
+    if (!confirmar) return;
+
     guardarSesionActivaLocalStorage(false);
     setLoginPin("");
     reiniciarDeposito();
@@ -343,10 +373,12 @@ export default function PokemonBankApp() {
     setCustomAmount("");
   };
 
-  const pedirPinDeposito = (amount: number | null) => {
-    if (!amount || !(amount > 0)) {
+  const pedirPinDeposito = async (amount: number | null) => {
+    const validacion = validarCampoDeposito(amount);
+    if (!validacion.esValido || !amount) {
       playSound("error");
-      showToast("Seleccione o digite la cantidad a depositar.", "error");
+      showToast(validacion.mensajePrincipal, "error");
+      await mostrarDialogoError("Monto de depósito inválido", validacion.mensajePrincipal);
       return;
     }
     setDepositAmount(amount);
@@ -357,10 +389,18 @@ export default function PokemonBankApp() {
 
   const handleDeposit = async () => {
     const amount = depositAmount;
-    if (!amount) return;
-    if (depositPin.length !== 4) {
+    const validacionMonto = validarCampoDeposito(amount);
+    if (!validacionMonto.esValido || !amount) {
       playSound("error");
-      showToast("Por favor ingrese el PIN de 4 dígitos", "error");
+      await mostrarDialogoError("Monto inválido", validacionMonto.mensajePrincipal);
+      return;
+    }
+
+    const validacionFormatoPin = validarCampoPin(depositPin);
+    if (!validacionFormatoPin.esValido) {
+      playSound("error");
+      showToast(validacionFormatoPin.mensajePrincipal, "error");
+      await mostrarDialogoError("PIN inválido", validacionFormatoPin.mensajePrincipal);
       return;
     }
 
@@ -369,6 +409,7 @@ export default function PokemonBankApp() {
       playSound("error");
       setDepositPin("");
       showToast(validacionPin.mensaje, "error");
+      await mostrarDialogoError("PIN Incorrecto", validacionPin.mensaje);
       return;
     }
 
@@ -386,11 +427,16 @@ export default function PokemonBankApp() {
       setActiveReceipt(resultado.transaccion);
       showToast(`¡Depósito exitoso de $${amount.toLocaleString("es-MX", { minimumFractionDigits: 2 })}!`, "success", 3000);
       reiniciarDeposito();
+      await mostrarDialogoExito(
+        "¡Depósito Exitoso!",
+        `Se depositaron $${amount.toFixed(2)} correctamente.\nNuevo saldo disponible: $${resultado.usuario.saldo.toFixed(2)}`
+      );
     } catch (err: unknown) {
       playSound("error");
       setDepositPin("");
       const msg = err instanceof Error ? err.message : "Error al depositar";
       showToast(msg, "error");
+      await mostrarDialogoError("Error en Depósito", msg);
     } finally {
       setLoadingAction(false);
     }
@@ -405,20 +451,12 @@ export default function PokemonBankApp() {
     setCustomAmount("");
   };
 
-  const iniciarRetiro = (amount: number | null) => {
-    if (!amount || !(amount > 0)) {
+  const iniciarRetiro = async (amount: number | null) => {
+    const validacion = validarCampoRetiro(amount, cuenta.saldo, cuenta.limiteRetiroDiario || 25000);
+    if (!validacion.esValido || !amount) {
       playSound("error");
-      showToast("Seleccione o digite la cantidad a retirar.", "error");
-      return;
-    }
-    if (amount > cuenta.saldo) {
-      playSound("error");
-      showToast("Fondos insuficientes en la cuenta.", "error");
-      return;
-    }
-    if (cuenta.limiteRetiroDiario && amount > cuenta.limiteRetiroDiario) {
-      playSound("error");
-      showToast(`El monto excede el límite diario ($${cuenta.limiteRetiroDiario.toLocaleString()})`, "error");
+      showToast(validacion.mensajePrincipal, "error");
+      await mostrarDialogoError("No se puede realizar el retiro", validacion.mensajePrincipal);
       return;
     }
 
@@ -429,10 +467,18 @@ export default function PokemonBankApp() {
   };
 
   const confirmarRetiroConPin = async () => {
-    if (!withdrawAmount) return;
-    if (withdrawPin.length < 4) {
+    const validacionMonto = validarCampoRetiro(withdrawAmount, cuenta.saldo, cuenta.limiteRetiroDiario || 25000);
+    if (!validacionMonto.esValido || !withdrawAmount) {
       playSound("error");
-      showToast("Por favor ingrese el PIN de 4 dígitos", "error");
+      await mostrarDialogoError("Monto inválido", validacionMonto.mensajePrincipal);
+      return;
+    }
+
+    const validacionFormatoPin = validarCampoPin(withdrawPin);
+    if (!validacionFormatoPin.esValido) {
+      playSound("error");
+      showToast(validacionFormatoPin.mensajePrincipal, "error");
+      await mostrarDialogoError("PIN inválido", validacionFormatoPin.mensajePrincipal);
       return;
     }
 
@@ -441,6 +487,7 @@ export default function PokemonBankApp() {
       playSound("error");
       setWithdrawPin("");
       showToast(validacionPin.mensaje, "error");
+      await mostrarDialogoError("PIN Incorrecto", validacionPin.mensaje);
       return;
     }
 
@@ -458,31 +505,40 @@ export default function PokemonBankApp() {
       setActiveReceipt(resultado.transaccion);
       showToast(`¡Retiro de $${withdrawAmount.toLocaleString("es-MX", { minimumFractionDigits: 2 })} exitoso! Tome su efectivo.`, "success", 3500);
       reiniciarRetiro();
+      await mostrarDialogoExito(
+        "¡Retiro Exitoso!",
+        `Retiro por $${withdrawAmount.toFixed(2)} procesado.\nSaldo restante: $${resultado.usuario.saldo.toFixed(2)}`
+      );
     } catch (err: unknown) {
       playSound("error");
       setWithdrawPin("");
       const msg = err instanceof Error ? err.message : "Error al procesar el retiro";
       showToast(msg, "error");
+      await mostrarDialogoError("Error en Retiro", msg);
     } finally {
       setLoadingAction(false);
     }
   };
 
-  // Pago de servicios
-  const handlePayService = async (serviceId: string, costo: number) => {
+  // Pago de servicios validando con ValidateJS y confirmando con SweetAlert
+  const handlePayService = async (serviceId: string | null, costo: number) => {
+    const validacion = validarCampoPagoServicio(serviceId, costo, cuenta.saldo);
+    if (!validacion.esValido || !serviceId) {
+      playSound("error");
+      showToast(validacion.mensajePrincipal, "error");
+      await mostrarDialogoError("Validación de Pago de Servicio", validacion.mensajePrincipal);
+      return;
+    }
+
     const serv = servicios.find((s) => s.id === serviceId);
     if (!serv) return;
 
-    if (!(costo > 0)) {
-      playSound("error");
-      showToast("Ingrese el monto a pagar del servicio.", "error");
-      return;
-    }
-    if (costo > cuenta.saldo) {
-      playSound("error");
-      showToast("Saldo insuficiente para pagar este servicio.", "error");
-      return;
-    }
+    const confirmado = await mostrarDialogoConfirmacion(
+      `Confirmar pago de ${serv.nombre}`,
+      `Institución: ${serv.institucion}\nNPE: ${serv.npe}\nMonto a debitar: $${costo.toFixed(2)}`,
+      "Confirmar Pago"
+    );
+    if (!confirmado) return;
 
     setLoadingAction(true);
     try {
@@ -499,30 +555,38 @@ export default function PokemonBankApp() {
       setActiveReceipt(resultado.transaccion);
       showToast(`¡Pago exitoso de ${serv.nombre} por $${costo.toLocaleString("es-MX", { minimumFractionDigits: 2 })}!`, "success", 3000);
       setMontoServicio("");
+      await mostrarDialogoExito(
+        "¡Pago de Servicio Completado!",
+        `Servicio: ${serv.nombre} (${serv.institucion})\nMonto pagado: $${costo.toFixed(2)}\nNuevo saldo: $${resultado.usuario.saldo.toFixed(2)}`
+      );
     } catch (err: unknown) {
       playSound("error");
       const msg = err instanceof Error ? err.message : "Error al procesar el pago";
       showToast(msg, "error");
+      await mostrarDialogoError("Error en Pago", msg);
     } finally {
       setLoadingAction(false);
     }
   };
 
-  // Guardar cambios de la cuenta en LocalStorage
+  // Guardar cambios de la cuenta en LocalStorage validando con ValidateJS
   const handleGuardarDatosDB = async () => {
-    const pin = editPin.trim();
-    if (pin && !/^\d{4}$/.test(pin)) {
+    const validacion = validarFormularioCuenta({
+      nombre: editNombre,
+      tipoCuenta: editTipo,
+      saldo: editSaldo,
+      pin: editPin,
+    });
+
+    if (!validacion.esValido) {
       playSound("error");
-      showToast("El PIN debe tener 4 dígitos.", "error");
+      showToast(validacion.mensajePrincipal, "error");
+      await mostrarDialogoError("Error de Validación", validacion.mensajePrincipal);
       return;
     }
 
+    const pin = editPin.trim();
     const saldoNum = parseFloat(editSaldo);
-    if (isNaN(saldoNum) || saldoNum < 0) {
-      playSound("error");
-      showToast("El saldo debe ser un número válido mayor o igual a 0.", "error");
-      return;
-    }
 
     try {
       const actualizado = guardarUsuarioLocalStorage({
@@ -536,15 +600,27 @@ export default function PokemonBankApp() {
       setShowDbModal(false);
       playSound("success");
       showToast("¡Datos del usuario actualizados en LocalStorage!", "success");
+      await mostrarDialogoExito(
+        "Datos Guardados",
+        "La información del usuario se actualizó correctamente en LocalStorage."
+      );
     } catch (err: unknown) {
       playSound("error");
       const msg = err instanceof Error ? err.message : "Error al guardar en LocalStorage";
       showToast(msg, "error");
+      await mostrarDialogoError("Error al Guardar", msg);
     }
   };
 
   // Restaurar valores iniciales de Ash Ketchum en LocalStorage
-  const handleRestaurarDatosIniciales = () => {
+  const handleRestaurarDatosIniciales = async () => {
+    const confirmar = await mostrarDialogoConfirmacion(
+      "¿Restaurar datos iniciales?",
+      "Se restablecerá la cuenta de Ash Ketchum (0987654321), PIN 1234 y saldo inicial de $500.00 en LocalStorage.",
+      "Sí, restaurar"
+    );
+    if (!confirmar) return;
+
     const { usuario, transacciones, servicios: listaServicios } = restablecerDatosInicialesLocalStorage();
     setCuenta(usuario);
     setTransactions(transacciones);
@@ -556,6 +632,10 @@ export default function PokemonBankApp() {
     setShowDbModal(false);
     playSound("success");
     showToast("Datos de Ash Ketchum ($500.00 | PIN 1234 | Cuenta 0987654321) restaurados en LocalStorage.", "success");
+    await mostrarDialogoExito(
+      "Datos Iniciales Restaurados",
+      "Titular: Ash Ketchum\nCuenta: 0987654321\nPIN: 1234\nSaldo Inicial: $500.00"
+    );
   };
 
   const toggleFullscreen = () => {
@@ -1416,9 +1496,9 @@ export default function PokemonBankApp() {
                     className="w-44 px-3 py-1.5 text-xs sm:text-sm border border-slate-300 rounded-lg font-orbitron focus:outline-none focus:border-indigo-600 bg-white"
                   />
                   <button
-                    disabled={loadingAction || !selectedServiceId}
+                    disabled={loadingAction}
                     onClick={() => {
-                      if (selectedServiceId) handlePayService(selectedServiceId, parseFloat(montoServicio));
+                      handlePayService(selectedServiceId, parseFloat(montoServicio));
                     }}
                     className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-lg font-orbitron font-bold text-xs transition-colors cursor-pointer shadow-xs active:scale-95"
                   >

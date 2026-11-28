@@ -3,25 +3,29 @@
 import { useEffect, useRef } from "react";
 import {
   Chart,
-  BarController,
-  BarElement,
+  LineController,
+  LineElement,
+  PointElement,
   CategoryScale,
   LinearScale,
   Tooltip,
   Legend,
   Title,
+  Filler,
 } from "chart.js";
 import type { TransaccionATM } from "@/lib/atm-service";
 
-// Registro de los controladores y elementos de Chart.js para el Histograma
+// Registro de los controladores y elementos de Chart.js para el Polígono de Frecuencias
 Chart.register(
-  BarController,
-  BarElement,
+  LineController,
+  LineElement,
+  PointElement,
   CategoryScale,
   LinearScale,
   Tooltip,
   Legend,
-  Title
+  Title,
+  Filler
 );
 
 interface PropsGrafica {
@@ -29,7 +33,7 @@ interface PropsGrafica {
 }
 
 /**
- * Componente que renderiza un Histograma de Frecuencias con Chart.js
+ * Componente que renderiza un Polígono de Frecuencias con Chart.js
  * para mostrar el número de transacciones realizadas por cada tipo
  * (Depósitos, Retiros y Pago de Servicios).
  */
@@ -37,7 +41,7 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const chartInstanceRef = useRef<Chart | null>(null);
 
-  // Conteo de frecuencia de transacciones según cada tipo
+  // Conteo de frecuencia (número de transacciones realizadas por cada tipo)
   const totalDepositos = transacciones.filter((tx) => tx.tipo === "DEPOSITO").length;
   const totalRetiros = transacciones.filter((tx) => tx.tipo === "RETIRO").length;
   const totalPagos = transacciones.filter((tx) => tx.tipo === "PAGO_SERVICIO").length;
@@ -47,7 +51,7 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // Destruir instancia previa de Chart.js antes de actualizar el histograma
+    // Destruir instancia previa de Chart.js antes de actualizar el polígono
     if (chartInstanceRef.current) {
       chartInstanceRef.current.destroy();
       chartInstanceRef.current = null;
@@ -57,27 +61,28 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
     if (!ctx) return;
 
     chartInstanceRef.current = new Chart(ctx, {
-      type: "bar",
+      type: "line",
       data: {
         labels: ["Depósitos", "Retiros", "Pago de Servicios"],
         datasets: [
           {
             label: "Frecuencia de Transacciones",
             data: [totalDepositos, totalRetiros, totalPagos],
-            backgroundColor: [
-              "rgba(16, 185, 129, 0.85)", // Verde esmeralda - Depósitos
-              "rgba(245, 158, 11, 0.85)", // Ámbar - Retiros
-              "rgba(79, 70, 229, 0.85)",  // Índigo - Pago de Servicios
+            borderColor: "#0f172a",
+            backgroundColor: "rgba(84, 128, 146, 0.25)",
+            pointBackgroundColor: [
+              "#10b981", // Verde - Depósitos
+              "#f59e0b", // Ámbar - Retiros
+              "#4f46e5", // Índigo - Pago de Servicios
             ],
-            borderColor: [
-              "#0f172a",
-              "#0f172a",
-              "#0f172a",
-            ],
-            borderWidth: 2,
-            // Configuración de barras contiguas propia de un histograma
-            categoryPercentage: 1.0,
-            barPercentage: 1.0,
+            pointBorderColor: "#0f172a",
+            pointBorderWidth: 2,
+            pointRadius: 7,
+            pointHoverRadius: 9,
+            borderWidth: 2.5,
+            // Segmentos rectos entre cada punto de frecuencia (polígono de frecuencias)
+            tension: 0,
+            fill: true,
           },
         ],
       },
@@ -90,11 +95,11 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
           },
           title: {
             display: true,
-            text: "Histograma de Transacciones por Tipo",
+            text: "Polígono de Frecuencias - Transacciones por Tipo",
             color: "#0f172a",
             font: {
               family: "Orbitron, sans-serif",
-              size: 11,
+              size: 10.5,
               weight: "bold",
             },
           },
@@ -116,9 +121,7 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
             },
           },
           x: {
-            grid: {
-              offset: false,
-            },
+            offset: true,
             ticks: {
               font: {
                 family: "Orbitron, sans-serif",
@@ -159,9 +162,9 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
         </span>
       </div>
 
-      {/* Lienzo del Histograma en Chart.js */}
+      {/* Lienzo del Polígono de Frecuencias en Chart.js */}
       <div className="relative flex-1 min-h-[150px] w-full">
-        <canvas ref={canvasRef} aria-label="Histograma de transacciones por tipo" />
+        <canvas ref={canvasRef} aria-label="Polígono de frecuencias de transacciones por tipo" />
       </div>
     </div>
   );

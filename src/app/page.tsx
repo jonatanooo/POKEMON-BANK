@@ -2,8 +2,18 @@
 
 import { useState, useEffect } from "react";
 import type { CuentaPokemon, TransaccionATM, ServicioATM } from "@/lib/atm-service";
+import {
+  USUARIO_INICIAL_ASH,
+  SERVICIOS_INICIALES,
+  inicializarDatosLocalStorage,
+  guardarUsuarioLocalStorage,
+  restablecerDatosInicialesLocalStorage,
+  validarPinLocalStorage,
+  registrarTransaccionLocalStorage,
+  guardarSesionActivaLocalStorage,
+} from "@/lib/storage-atm";
 
-type ServiceType = "main" | "depositar" | "consultar" | "retirar" | "pagar" | "historial";
+type ServiceType = "login" | "main" | "depositar" | "consultar" | "retirar" | "pagar" | "historial";
 
 const ETIQUETA_TIPO: Record<TransaccionATM["tipo"], string> = {
   DEPOSITO: "DEPÓSITO",
@@ -11,16 +21,16 @@ const ETIQUETA_TIPO: Record<TransaccionATM["tipo"], string> = {
   PAGO_SERVICIO: "PAGO DE SERVICIO",
 };
 
-// Cuenta vacía mientras carga
+// Cuenta inicial basada en los datos solicitados en el documento (Ash Ketchum)
 const CUENTA_VACIA: CuentaPokemon = {
-  numeroCuenta: "—",
-  nombre: "Conectando...",
-  tipoCuenta: "",
-  saldo: 0,
-  estado: "",
-  fotoPerfil: "/ICONOS%20POKEMON%20BANK/CHARIZARD.png",
-  nivelEntrenador: "",
-  limiteRetiroDiario: 0,
+  numeroCuenta: USUARIO_INICIAL_ASH.numeroCuenta,
+  nombre: USUARIO_INICIAL_ASH.nombre,
+  tipoCuenta: USUARIO_INICIAL_ASH.tipoCuenta,
+  saldo: USUARIO_INICIAL_ASH.saldo,
+  estado: USUARIO_INICIAL_ASH.estado,
+  fotoPerfil: USUARIO_INICIAL_ASH.fotoPerfil,
+  nivelEntrenador: USUARIO_INICIAL_ASH.nivelEntrenador,
+  limiteRetiroDiario: USUARIO_INICIAL_ASH.limiteRetiroDiario,
 };
 
 const COLOR_PIN = {
@@ -169,7 +179,8 @@ function GraficaTransacciones({ transacciones }: { transacciones: TransaccionATM
 }
 
 export default function PokemonBankApp() {
-  const [activeScreen, setActiveScreen] = useState<ServiceType>("main");
+  const [activeScreen, setActiveScreen] = useState<ServiceType>("login");
+  const [loginPin, setLoginPin] = useState<string>("");
   const [customAmount, setCustomAmount] = useState<string>("");
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: "success" | "error" | "info" } | null>(null);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
@@ -191,9 +202,9 @@ export default function PokemonBankApp() {
   const [showPinPad, setShowPinPad] = useState<boolean>(false);
   const [retiroOtra, setRetiroOtra] = useState<boolean>(false);
 
-  // Cuenta y estado de la db
+  // Cuenta y estado de almacenamiento en LocalStorage
   const [cuenta, setCuenta] = useState<CuentaPokemon>(CUENTA_VACIA);
-  const [dbStatus, setDbStatus] = useState<"conectando" | "conectado" | "error">("conectando");
+  const [dbStatus, setDbStatus] = useState<"conectando" | "conectado" | "error">("conectado");
 
   // Campos del modal de la cuenta
   const [editNombre, setEditNombre] = useState("");
@@ -202,56 +213,38 @@ export default function PokemonBankApp() {
   const [editPin, setEditPin] = useState("");
 
   // Servicios
-  const [servicios, setServicios] = useState<ServicioATM[]>([]);
-  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
+  const [servicios, setServicios] = useState<ServicioATM[]>(SERVICIOS_INICIALES);
+  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(SERVICIOS_INICIALES[0]?.id ?? null);
   const [montoServicio, setMontoServicio] = useState<string>("");
 
   // Transacciones
   const [transactions, setTransactions] = useState<TransaccionATM[]>([]);
 
-  // Unión de la db con cuenta, transacciones y servicios
-  const recargarCuenta = async () => {
-    try {
-      const res = await fetch("/api/cuenta");
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      setCuenta(data);
-      setDbStatus("conectado");
-    } catch (e) {
-      console.warn("No se pudo cargar la cuenta:", e);
-      setDbStatus("error");
-    }
+  // Inicializa y carga la cuenta, transacciones y servicios desde LocalStorage
+  const recargarCuenta = () => {
+    const { usuario } = inicializarDatosLocalStorage();
+    setCuenta(usuario);
+    setDbStatus("conectado");
   };
 
-  const recargarTransacciones = async () => {
-    try {
-      const res = await fetch("/api/atm/transacciones");
-      const data = await res.json();
-      if (res.ok && Array.isArray(data.transacciones)) {
-        setTransactions(data.transacciones);
-      }
-    } catch (e) {
-      console.warn("Error cargando transacciones:", e);
-    }
+  const recargarTransacciones = () => {
+    const { transacciones } = inicializarDatosLocalStorage();
+    setTransactions(transacciones);
   };
 
-  const recargarServicios = async () => {
-    try {
-      const res = await fetch("/api/atm/servicios");
-      const data = await res.json();
-      if (res.ok && Array.isArray(data.servicios)) {
-        setServicios(data.servicios);
-        setSelectedServiceId((prev) => prev ?? data.servicios[0]?.id ?? null);
-      }
-    } catch (e) {
-      console.warn("Error cargando servicios:", e);
-    }
+  const recargarServicios = () => {
+    const { servicios: listaServicios } = inicializarDatosLocalStorage();
+    setServicios(listaServicios);
+    setSelectedServiceId((prev) => prev ?? listaServicios[0]?.id ?? null);
   };
 
   useEffect(() => {
-    recargarCuenta();
-    recargarTransacciones();
-    recargarServicios();
+    const { usuario, transacciones, servicios: listaServicios } = inicializarDatosLocalStorage();
+    setCuenta(usuario);
+    setTransactions(transacciones);
+    setServicios(listaServicios);
+    setSelectedServiceId(listaServicios[0]?.id ?? null);
+    setDbStatus("conectado");
   }, []);
 
   // Sonidos
@@ -313,6 +306,35 @@ export default function PokemonBankApp() {
     setTimeout(() => setStatusMessage(null), duration);
   };
 
+  // Inicio de sesión validando el PIN almacenado en LocalStorage
+  const handleLoginPin = () => {
+    const validacion = validarPinLocalStorage(loginPin);
+    if (!validacion.valido) {
+      playSound("error");
+      setLoginPin("");
+      showToast(validacion.mensaje, "error");
+      return;
+    }
+
+    playSound("success");
+    setCuenta(validacion.usuario);
+    guardarSesionActivaLocalStorage(true);
+    setLoginPin("");
+    setActiveScreen("main");
+    showToast(`¡Bienvenido ${validacion.usuario.nombre}! Cuenta: ${validacion.usuario.numeroCuenta}`, "success");
+  };
+
+  // Cerrar sesión del cajero y regresar a la pantalla de ingreso de PIN
+  const handleSalir = () => {
+    playSound("beep");
+    guardarSesionActivaLocalStorage(false);
+    setLoginPin("");
+    reiniciarDeposito();
+    reiniciarRetiro();
+    setActiveScreen("login");
+    showToast("Sesión finalizada. Retire su tarjeta Pokémon.", "info");
+  };
+
   // Depósito
   const reiniciarDeposito = () => {
     setDepositStep("monto");
@@ -342,23 +364,26 @@ export default function PokemonBankApp() {
       return;
     }
 
+    const validacionPin = validarPinLocalStorage(depositPin);
+    if (!validacionPin.valido) {
+      playSound("error");
+      setDepositPin("");
+      showToast(validacionPin.mensaje, "error");
+      return;
+    }
+
     setLoadingAction(true);
     try {
-      const res = await fetch("/api/atm/depositar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ monto: amount, pin: depositPin }),
+      const resultado = registrarTransaccionLocalStorage({
+        tipo: "DEPOSITO",
+        monto: amount,
+        descripcion: "Depósito en efectivo en Cajero ATM",
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "No se pudo procesar el depósito");
-      }
-
       playSound("success");
-      setCuenta(data.cuenta);
-      recargarTransacciones();
-      setActiveReceipt(data.transaccion);
+      setCuenta(resultado.usuario);
+      setTransactions(resultado.transacciones);
+      setActiveReceipt(resultado.transaccion);
       showToast(`¡Depósito exitoso de $${amount.toLocaleString("es-MX", { minimumFractionDigits: 2 })}!`, "success", 3000);
       reiniciarDeposito();
     } catch (err: unknown) {
@@ -411,23 +436,26 @@ export default function PokemonBankApp() {
       return;
     }
 
+    const validacionPin = validarPinLocalStorage(withdrawPin);
+    if (!validacionPin.valido) {
+      playSound("error");
+      setWithdrawPin("");
+      showToast(validacionPin.mensaje, "error");
+      return;
+    }
+
     setLoadingAction(true);
     try {
-      const res = await fetch("/api/atm/retirar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ monto: withdrawAmount, pin: withdrawPin }),
+      const resultado = registrarTransaccionLocalStorage({
+        tipo: "RETIRO",
+        monto: withdrawAmount,
+        descripcion: "Retiro de efectivo en Cajero ATM",
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Error al procesar el retiro");
-      }
-
       playSound("dispense");
-      setCuenta(data.cuenta);
-      recargarTransacciones();
-      setActiveReceipt(data.transaccion);
+      setCuenta(resultado.usuario);
+      setTransactions(resultado.transacciones);
+      setActiveReceipt(resultado.transaccion);
       showToast(`¡Retiro de $${withdrawAmount.toLocaleString("es-MX", { minimumFractionDigits: 2 })} exitoso! Tome su efectivo.`, "success", 3500);
       reiniciarRetiro();
     } catch (err: unknown) {
@@ -458,21 +486,17 @@ export default function PokemonBankApp() {
 
     setLoadingAction(true);
     try {
-      const res = await fetch("/api/atm/pagar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ servicioId: serviceId, monto: costo }),
+      const descripcion = `Pago ${serv.nombre} - ${serv.institucion} (NPE ${serv.npe})`;
+      const resultado = registrarTransaccionLocalStorage({
+        tipo: "PAGO_SERVICIO",
+        monto: costo,
+        descripcion: descripcion.slice(0, 150),
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "No se pudo realizar el pago");
-      }
-
       playSound("success");
-      setCuenta(data.cuenta);
-      recargarTransacciones();
-      setActiveReceipt(data.transaccion);
+      setCuenta(resultado.usuario);
+      setTransactions(resultado.transacciones);
+      setActiveReceipt(resultado.transaccion);
       showToast(`¡Pago exitoso de ${serv.nombre} por $${costo.toLocaleString("es-MX", { minimumFractionDigits: 2 })}!`, "success", 3000);
       setMontoServicio("");
     } catch (err: unknown) {
@@ -484,7 +508,7 @@ export default function PokemonBankApp() {
     }
   };
 
-  // Guardar cambios de la cuenta en la db
+  // Guardar cambios de la cuenta en LocalStorage
   const handleGuardarDatosDB = async () => {
     const pin = editPin.trim();
     if (pin && !/^\d{4}$/.test(pin)) {
@@ -493,35 +517,45 @@ export default function PokemonBankApp() {
       return;
     }
 
-    const payload = {
-      nombre: editNombre.trim(),
-      tipoCuenta: editTipo.trim(),
-      saldo: editSaldo.trim(),
-      pin: pin || undefined,
-    };
+    const saldoNum = parseFloat(editSaldo);
+    if (isNaN(saldoNum) || saldoNum < 0) {
+      playSound("error");
+      showToast("El saldo debe ser un número válido mayor o igual a 0.", "error");
+      return;
+    }
 
     try {
-      const res = await fetch("/api/cuenta", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+      const actualizado = guardarUsuarioLocalStorage({
+        nombre: editNombre.trim() || cuenta.nombre,
+        tipoCuenta: editTipo.trim() || cuenta.tipoCuenta,
+        saldo: saldoNum,
+        ...(pin ? { pin } : {}),
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "No se pudieron guardar los cambios");
-      }
-
-      setCuenta(data.cuenta);
-      recargarTransacciones();
+      setCuenta(actualizado);
       setShowDbModal(false);
       playSound("success");
-      showToast("¡Datos de cuenta guardados en la base de datos!", "success");
+      showToast("¡Datos del usuario actualizados en LocalStorage!", "success");
     } catch (err: unknown) {
       playSound("error");
-      const msg = err instanceof Error ? err.message : "Error al guardar en la base de datos";
+      const msg = err instanceof Error ? err.message : "Error al guardar en LocalStorage";
       showToast(msg, "error");
     }
+  };
+
+  // Restaurar valores iniciales de Ash Ketchum en LocalStorage
+  const handleRestaurarDatosIniciales = () => {
+    const { usuario, transacciones, servicios: listaServicios } = restablecerDatosInicialesLocalStorage();
+    setCuenta(usuario);
+    setTransactions(transacciones);
+    setServicios(listaServicios);
+    setEditNombre(usuario.nombre);
+    setEditTipo(usuario.tipoCuenta);
+    setEditSaldo(usuario.saldo.toFixed(2));
+    setEditPin("");
+    setShowDbModal(false);
+    playSound("success");
+    showToast("Datos de Ash Ketchum ($500.00 | PIN 1234 | Cuenta 0987654321) restaurados en LocalStorage.", "success");
   };
 
   const toggleFullscreen = () => {
@@ -571,21 +605,15 @@ export default function PokemonBankApp() {
             }`}
           ></span>
           <span className="font-orbitron font-semibold tracking-wider text-slate-300">
-            POKÉMON BANK ATM v3.0 • {dbStatus === "conectado" ? "EN LÍNEA" : dbStatus === "error" ? "SIN CONEXIÓN" : "CONECTANDO"}
+            POKÉMON BANK ATM v3.0 • EN LÍNEA
           </span>
-          <span
-            className={`hidden sm:inline-flex items-center gap-1.5 text-[10px] font-mono px-2 py-0.5 rounded-full border ${
-              dbStatus === "error"
-                ? "text-rose-400 bg-rose-950/70 border-rose-700/60"
-                : "text-emerald-400 bg-emerald-950/70 border-emerald-700/60"
-            }`}
-          >
-            ● Supabase: {dbStatus === "error" ? "error de conexión" : dbStatus}
+          <span className="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-mono px-2 py-0.5 rounded-full border text-emerald-400 bg-emerald-950/70 border-emerald-700/60">
+            ● LocalStorage: Activo ({cuenta.numeroCuenta})
           </span>
         </div>
 
         <div className="flex items-center gap-2.5">
-          {/* Botón de tablas y db */}
+          {/* Botón de configuración de LocalStorage */}
           <button
             onClick={() => {
               playSound("beep");
@@ -596,10 +624,10 @@ export default function PokemonBankApp() {
               setShowDbModal(true);
             }}
             className="flex items-center gap-1.5 bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-700/60 text-indigo-300 hover:text-white px-2.5 py-1 rounded text-[10px] sm:text-xs font-orbitron font-semibold transition-all cursor-pointer shadow-xs"
-            title="Configuración de campos y tablas de Base de Datos"
+            title="Configuración de LocalStorage y datos del usuario"
           >
-            <span>🔌</span>
-            <span>Tablas & BD</span>
+            <span>💾</span>
+            <span>LocalStorage & Datos</span>
           </button>
 
           {/* Tamaño de pantalla */}
@@ -664,7 +692,7 @@ export default function PokemonBankApp() {
             <span>{soundEnabled ? "🔊 ON" : "🔇 OFF"}</span>
           </button>
 
-          {activeScreen !== "main" && (
+          {activeScreen !== "main" && activeScreen !== "login" && (
             <button
               onClick={() => {
                 playSound("beep");
@@ -674,6 +702,16 @@ export default function PokemonBankApp() {
               className="bg-red-600/90 hover:bg-red-600 text-white px-2.5 py-1 rounded font-orbitron font-bold text-[10px] tracking-wider transition-colors cursor-pointer"
             >
               ← MENÚ PRINCIPAL
+            </button>
+          )}
+
+          {activeScreen !== "login" && (
+            <button
+              onClick={handleSalir}
+              className="bg-slate-800 hover:bg-rose-700 border border-slate-600 text-slate-200 hover:text-white px-2.5 py-1 rounded font-orbitron font-bold text-[10px] tracking-wider transition-colors cursor-pointer"
+              title="Cerrar sesión y salir del cajero"
+            >
+              🚪 SALIR
             </button>
           )}
         </div>
@@ -710,6 +748,92 @@ export default function PokemonBankApp() {
             </div>
           )}
 
+          {/* Pantalla de inicio de sesión por PIN */}
+          {activeScreen === "login" && (
+            <div className="w-full h-full flex flex-col items-center justify-between p-[3.5%] bg-gradient-to-b from-slate-50 to-slate-100 text-slate-900">
+              <div className="text-center">
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 font-orbitron font-bold text-[10px] tracking-wider">
+                  ACCESO AL CAJERO AUTOMÁTICO
+                </span>
+                <h1 className="font-orbitron font-black text-[clamp(14px,1.85vw,26px)] text-slate-900 mt-1">
+                  BIENVENIDO A POKÉMON BANK
+                </h1>
+                <p className="text-[clamp(10px,1.1vw,14px)] text-slate-600">
+                  Ingrese su PIN de 4 dígitos para acceder a su cuenta
+                </p>
+              </div>
+
+              <div className="w-full max-w-xs bg-white rounded-2xl border-2 border-[#548092] p-3.5 shadow-sm text-center">
+                <div className="flex justify-center gap-3 mb-2.5">
+                  {[0, 1, 2, 3].map((idx) => (
+                    <div
+                      key={idx}
+                      className={`w-8 h-9 border-2 rounded-lg flex items-center justify-center text-lg font-bold font-mono transition-all ${
+                        loginPin.length > idx
+                          ? "border-[#2f677d] bg-sky-50 text-sky-900"
+                          : "border-slate-300 bg-slate-50 text-slate-300"
+                      }`}
+                    >
+                      {loginPin.length > idx ? "•" : ""}
+                    </div>
+                  ))}
+                </div>
+
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={loginPin}
+                  onChange={(e) => {
+                    const soloDigitos = e.target.value.replace(/\D/g, "").slice(0, 4);
+                    setLoginPin(soloDigitos);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleLoginPin();
+                  }}
+                  placeholder="PIN (Ej. 1234)"
+                  aria-label="Ingrese su PIN de 4 dígitos"
+                  className="w-44 text-center px-2.5 py-1 mb-2.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#2f677d]"
+                />
+
+                <div className="grid grid-cols-3 gap-1.5 max-w-[210px] mx-auto mb-2.5">
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, "C", 0, "⌫"].map((keyVal) => (
+                    <button
+                      key={String(keyVal)}
+                      type="button"
+                      onClick={() => {
+                        playSound("beep");
+                        if (keyVal === "C") {
+                          setLoginPin("");
+                        } else if (keyVal === "⌫") {
+                          setLoginPin(loginPin.slice(0, -1));
+                        } else if (loginPin.length < 4) {
+                          setLoginPin(loginPin + String(keyVal));
+                        }
+                      }}
+                      className="py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-orbitron font-bold text-slate-800 transition-colors cursor-pointer border border-slate-200"
+                    >
+                      {keyVal}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleLoginPin}
+                  className="w-full py-2 bg-[#00d84a] hover:bg-[#00c043] border border-[#0a8a35] text-black font-orbitron font-black text-xs rounded-xl transition-colors cursor-pointer shadow-xs"
+                >
+                  INGRESAR AL CAJERO
+                </button>
+              </div>
+
+              <div className="text-[10px] font-mono text-slate-500 text-center">
+                Titular registrado en LocalStorage: <strong className="text-slate-700">{cuenta.nombre}</strong> • Cuenta:{" "}
+                <strong className="text-slate-700">{cuenta.numeroCuenta}</strong> • PIN inicial: <strong className="text-slate-700">1234</strong>
+              </div>
+            </div>
+          )}
+
           {/* Menú principal */}
           {activeScreen === "main" && (
             <div className="w-full h-full flex flex-col justify-between p-[3.5%] sm:p-[4%]">
@@ -727,14 +851,26 @@ export default function PokemonBankApp() {
                 </div>
 
                 <div className="flex flex-col justify-center min-w-0 flex-1">
-                  <h1 className="font-orbitron font-black text-black leading-tight tracking-wider text-[clamp(13px,1.9vw,28px)] uppercase truncate">
-                    {cuenta.nombre}
-                  </h1>
-                  <p className="font-sans font-medium text-zinc-800 tracking-wide mt-[1.5%] text-[clamp(11px,1.5vw,22px)] uppercase">
-                    {cuenta.tipoCuenta}
+                  <div className="flex items-center justify-between gap-2">
+                    <h1 className="font-orbitron font-black text-black leading-tight tracking-wider text-[clamp(13px,1.9vw,28px)] uppercase truncate">
+                      {cuenta.nombre}
+                    </h1>
+                    <button
+                      type="button"
+                      onClick={handleSalir}
+                      className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-orbitron font-bold text-[clamp(9px,1vw,13px)] cursor-pointer transition-colors shadow-xs flex-shrink-0"
+                    >
+                      Salir ➔
+                    </button>
+                  </div>
+                  <p className="font-sans font-medium text-zinc-800 tracking-wide mt-[1%] text-[clamp(11px,1.4vw,20px)] uppercase">
+                    {cuenta.tipoCuenta} • Saldo:{" "}
+                    <strong className="font-orbitron text-emerald-700">
+                      ${cuenta.saldo.toLocaleString("es-MX", { minimumFractionDigits: 2 })}
+                    </strong>
                   </p>
-                  <p className="font-sans font-normal text-zinc-800 tracking-wider mt-[1%] text-[clamp(11px,1.5vw,22px)]">
-                    {cuenta.numeroCuenta}
+                  <p className="font-sans font-normal text-zinc-800 tracking-wider mt-[0.5%] text-[clamp(11px,1.4vw,20px)]">
+                    Cuenta: <strong>{cuenta.numeroCuenta}</strong>
                   </p>
                 </div>
               </div>
@@ -1330,7 +1466,9 @@ export default function PokemonBankApp() {
             draggable={false}
             onClick={() => {
               playSound("beep");
-              setActiveScreen("main");
+              if (activeScreen !== "login") {
+                setActiveScreen("main");
+              }
             }}
           />
         </div>
@@ -1531,19 +1669,28 @@ export default function PokemonBankApp() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2.5 mt-5 pt-3 border-t border-slate-800">
+            <div className="flex items-center justify-between gap-2.5 mt-5 pt-3 border-t border-slate-800">
               <button
-                onClick={() => setShowDbModal(false)}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-orbitron text-slate-400 hover:text-white cursor-pointer"
+                onClick={handleRestaurarDatosIniciales}
+                className="px-3 py-1.5 bg-amber-600/90 hover:bg-amber-600 text-white rounded-lg text-xs font-orbitron font-bold transition-colors cursor-pointer"
+                title="Restaurar Ash Ketchum, PIN 1234, Cuenta 0987654321 y Saldo $500.00"
               >
-                Cerrar
+                ↺ Restaurar Ash Ketchum ($500)
               </button>
-              <button
-                onClick={handleGuardarDatosDB}
-                className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-orbitron font-bold transition-colors cursor-pointer shadow-md"
-              >
-                Guardar en BD
-              </button>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setShowDbModal(false)}
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-orbitron text-slate-400 hover:text-white cursor-pointer"
+                >
+                  Cerrar
+                </button>
+                <button
+                  onClick={handleGuardarDatosDB}
+                  className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-orbitron font-bold transition-colors cursor-pointer shadow-md"
+                >
+                  Guardar en LocalStorage
+                </button>
+              </div>
             </div>
           </div>
         </div>

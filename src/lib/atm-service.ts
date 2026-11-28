@@ -39,12 +39,12 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 export const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
 
-// Cuenta del cajero
-const ID_CUENTA_ATM = process.env.ATM_ID_CUENTA || "34526685463256668";
+// Cuenta del cajero (Datos iniciales Fase 2: Ash Ketchum - 0987654321)
+const ID_CUENTA_ATM = process.env.ATM_ID_CUENTA || "0987654321";
 
 // Datos que no están en la db
 const FOTO_PERFIL = "/ICONOS%20POKEMON%20BANK/CHARIZARD.png";
-const NIVEL_ENTRENADOR = "Nivel Maestro Pokémon ★★★";
+const NIVEL_ENTRENADOR = "Entrenador Pokémon • Pueblo Paleta";
 const LIMITE_RETIRO = 25000;
 
 // Tipos de transacción en la db

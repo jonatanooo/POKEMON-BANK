@@ -102,9 +102,9 @@ $$;
 
 -- Datos iniciales
 
--- Cuenta
+-- Cuenta inicial del proyecto (Ash Ketchum - Fase 2)
 INSERT INTO public.cuentas (id_cuenta, nombre_titular, tipo_cuenta, pin, saldo_disponible, estado_cuenta)
-VALUES ('34526685463256668', 'JONATAN ALEXANDER ORELLANA HERNANDEZ', 'Cuenta de Ahorro', '1234', 0.00, 'Activa')
+VALUES ('0987654321', 'Ash Ketchum', 'Cuenta de Ahorro', '1234', 500.00, 'Activa')
 ON CONFLICT (id_cuenta) DO NOTHING;
 
 -- Servicios

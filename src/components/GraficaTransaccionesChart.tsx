@@ -1,31 +1,31 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import {
   Chart,
-  BarController,
-  DoughnutController,
-  BarElement,
-  ArcElement,
+  LineController,
+  LineElement,
+  PointElement,
   CategoryScale,
   LinearScale,
   Tooltip,
   Legend,
   Title,
+  Filler,
 } from "chart.js";
 import type { TransaccionATM } from "@/lib/atm-service";
 
-// Registro de los controladores y elementos necesarios de Chart.js
+// Registro de los controladores y elementos de Chart.js para el gráfico de Ojiva
 Chart.register(
-  BarController,
-  DoughnutController,
-  BarElement,
-  ArcElement,
+  LineController,
+  LineElement,
+  PointElement,
   CategoryScale,
   LinearScale,
   Tooltip,
   Legend,
-  Title
+  Title,
+  Filler
 );
 
 interface PropsGrafica {
@@ -33,25 +33,29 @@ interface PropsGrafica {
 }
 
 /**
- * Componente que renderiza un gráfico interactivo con Chart.js
- * para mostrar el número de transacciones realizadas por cada tipo
+ * Componente que renderiza un Diagrama de Ojiva (frecuencia acumulada y por tipo)
+ * utilizando Chart.js para mostrar las transacciones realizadas por cada tipo
  * (Depósitos, Retiros y Pagos de Servicios).
  */
 export default function GraficaTransaccionesChart({ transacciones }: PropsGrafica) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const chartInstanceRef = useRef<Chart | null>(null);
-  const [tipoGrafico, setTipoGrafico] = useState<"bar" | "doughnut">("bar");
 
-  // Conteo del número de transacciones realizadas según cada categoría
+  // Conteo del número de transacciones realizadas según cada tipo
   const totalDepositos = transacciones.filter((tx) => tx.tipo === "DEPOSITO").length;
   const totalRetiros = transacciones.filter((tx) => tx.tipo === "RETIRO").length;
   const totalPagos = transacciones.filter((tx) => tx.tipo === "PAGO_SERVICIO").length;
+
+  // Frecuencia acumulada para el diagrama de Ojiva (parte desde 0 y acumula cada clase/tipo)
+  const acumDepositos = totalDepositos;
+  const acumRetiros = acumDepositos + totalRetiros;
+  const acumPagos = acumRetiros + totalPagos;
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // Destruir instancia previa de Chart.js antes de volver a dibujar
+    // Destruir instancia previa de Chart.js antes de actualizar
     if (chartInstanceRef.current) {
       chartInstanceRef.current.destroy();
       chartInstanceRef.current = null;
@@ -61,24 +65,37 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
     if (!ctx) return;
 
     chartInstanceRef.current = new Chart(ctx, {
-      type: tipoGrafico,
+      type: "line",
       data: {
-        labels: ["Depósitos", "Retiros", "Pago de Servicios"],
+        labels: ["Inicio", "Depósitos", "Retiros", "Pago de Servicios"],
         datasets: [
           {
-            label: "N.° de Transacciones",
-            data: [totalDepositos, totalRetiros, totalPagos],
-            backgroundColor: [
-              "rgba(16, 185, 129, 0.82)", // Verde para depósitos
-              "rgba(245, 158, 11, 0.82)", // Ámbar para retiros
-              "rgba(79, 70, 229, 0.82)",  // Índigo para pago de servicios
-            ],
-            borderColor: [
-              "rgb(5, 150, 105)",
-              "rgb(217, 119, 6)",
-              "rgb(67, 56, 202)",
-            ],
+            label: "Ojiva (Frecuencia Acumulada)",
+            data: [0, acumDepositos, acumRetiros, acumPagos],
+            borderColor: "#d33f3f",
+            backgroundColor: "rgba(211, 63, 63, 0.16)",
+            pointBackgroundColor: ["#64748b", "#10b981", "#f59e0b", "#4f46e5"],
+            pointBorderColor: "#0f172a",
+            pointBorderWidth: 2,
+            pointRadius: 6,
+            pointHoverRadius: 8,
+            borderWidth: 3,
+            tension: 0.25,
+            fill: true,
+          },
+          {
+            label: "Frecuencia por Tipo",
+            data: [0, totalDepositos, totalRetiros, totalPagos],
+            borderColor: "#2f677d",
+            backgroundColor: "rgba(47, 103, 125, 0.1)",
+            pointBackgroundColor: "#2f677d",
+            pointBorderColor: "#0f172a",
+            pointBorderWidth: 1.5,
+            pointRadius: 4.5,
+            borderDash: [5, 4],
             borderWidth: 2,
+            tension: 0.15,
+            fill: false,
           },
         ],
       },
@@ -87,18 +104,19 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
         maintainAspectRatio: false,
         plugins: {
           legend: {
-            display: tipoGrafico === "doughnut",
+            display: true,
             position: "bottom",
             labels: {
+              boxWidth: 12,
               font: {
                 family: "Orbitron, sans-serif",
-                size: 10,
+                size: 9,
               },
             },
           },
           title: {
             display: true,
-            text: "Número de transacciones por tipo (Chart.js)",
+            text: "Diagrama de Ojiva - Transacciones por Tipo",
             color: "#0f172a",
             font: {
               family: "Orbitron, sans-serif",
@@ -107,18 +125,31 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
             },
           },
         },
-        scales:
-          tipoGrafico === "bar"
-            ? {
-                y: {
-                  beginAtZero: true,
-                  ticks: {
-                    stepSize: 1,
-                    precision: 0,
-                  },
-                },
-              }
-            : undefined,
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: {
+              stepSize: 1,
+              precision: 0,
+            },
+            title: {
+              display: true,
+              text: "N.° Acumulado",
+              font: {
+                family: "Orbitron, sans-serif",
+                size: 9,
+              },
+            },
+          },
+          x: {
+            ticks: {
+              font: {
+                family: "Orbitron, sans-serif",
+                size: 9,
+              },
+            },
+          },
+        },
       },
     });
 
@@ -128,11 +159,11 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
         chartInstanceRef.current = null;
       }
     };
-  }, [totalDepositos, totalRetiros, totalPagos, tipoGrafico]);
+  }, [totalDepositos, totalRetiros, totalPagos, acumDepositos, acumRetiros, acumPagos]);
 
   return (
     <div className="w-full h-full flex flex-col justify-between">
-      {/* Encabezado con resumen por tipo y selector de visualización */}
+      {/* Resumen de frecuencias por tipo y total acumulado */}
       <div className="flex items-center justify-between gap-1 mb-1.5 flex-wrap">
         <div className="flex items-center gap-1.5 text-[10px] font-orbitron font-bold">
           <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">
@@ -146,35 +177,14 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
           </span>
         </div>
 
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setTipoGrafico("bar")}
-            className={`px-2 py-0.5 rounded text-[9px] font-orbitron font-bold cursor-pointer border transition-colors ${
-              tipoGrafico === "bar"
-                ? "bg-slate-900 text-white border-slate-900"
-                : "bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200"
-            }`}
-          >
-            Barras
-          </button>
-          <button
-            type="button"
-            onClick={() => setTipoGrafico("doughnut")}
-            className={`px-2 py-0.5 rounded text-[9px] font-orbitron font-bold cursor-pointer border transition-colors ${
-              tipoGrafico === "doughnut"
-                ? "bg-slate-900 text-white border-slate-900"
-                : "bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200"
-            }`}
-          >
-            Dona
-          </button>
-        </div>
+        <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 text-[10px] font-orbitron font-bold">
+          Total Acumulado: {acumPagos}
+        </span>
       </div>
 
-      {/* Lienzo de Chart.js */}
+      {/* Lienzo del diagrama de Ojiva en Chart.js */}
       <div className="relative flex-1 min-h-[150px] w-full">
-        <canvas ref={canvasRef} aria-label="Gráfico de número de transacciones por tipo" />
+        <canvas ref={canvasRef} aria-label="Diagrama de ojiva de transacciones por tipo" />
       </div>
     </div>
   );

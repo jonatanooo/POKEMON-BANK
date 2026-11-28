@@ -788,7 +788,7 @@ export default function PokemonBankApp() {
 
           {/* Pantalla de inicio de sesión por PIN */}
           {activeScreen === "login" && (
-            <div className="w-full h-full flex flex-col items-center justify-between p-[3.5%] bg-gradient-to-b from-slate-50 to-slate-100 text-slate-900">
+            <div className="w-full h-full flex flex-col items-center justify-center gap-4 p-[3.5%] bg-gradient-to-b from-slate-50 to-slate-100 text-slate-900">
               <div className="text-center">
                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 font-orbitron font-bold text-[10px] tracking-wider">
                   ACCESO AL CAJERO AUTOMÁTICO
@@ -801,8 +801,8 @@ export default function PokemonBankApp() {
                 </p>
               </div>
 
-              <div className="w-full max-w-xs bg-white rounded-2xl border-2 border-[#548092] p-3.5 shadow-sm text-center">
-                <div className="flex justify-center gap-3 mb-2.5">
+              <div className="w-full max-w-xs bg-white rounded-2xl border-2 border-[#548092] p-4 shadow-sm text-center">
+                <div className="flex justify-center gap-3 mb-3">
                   {[0, 1, 2, 3].map((idx) => (
                     <div
                       key={idx}
@@ -817,24 +817,7 @@ export default function PokemonBankApp() {
                   ))}
                 </div>
 
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={4}
-                  value={loginPin}
-                  onChange={(e) => {
-                    const soloDigitos = e.target.value.replace(/\D/g, "").slice(0, 4);
-                    setLoginPin(soloDigitos);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleLoginPin();
-                  }}
-                  placeholder="PIN (Ej. 1234)"
-                  aria-label="Ingrese su PIN de 4 dígitos"
-                  className="w-44 text-center px-2.5 py-1 mb-2.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#2f677d]"
-                />
-
-                <div className="grid grid-cols-3 gap-1.5 max-w-[210px] mx-auto mb-2.5">
+                <div className="grid grid-cols-3 gap-1.5 max-w-[210px] mx-auto mb-3">
                   {[1, 2, 3, 4, 5, 6, 7, 8, 9, "C", 0, "⌫"].map((keyVal) => (
                     <button
                       key={String(keyVal)}
@@ -863,11 +846,6 @@ export default function PokemonBankApp() {
                 >
                   INGRESAR AL CAJERO
                 </button>
-              </div>
-
-              <div className="text-[10px] font-mono text-slate-500 text-center">
-                Titular registrado en LocalStorage: <strong className="text-slate-700">{cuenta.nombre}</strong> • Cuenta:{" "}
-                <strong className="text-slate-700">{cuenta.numeroCuenta}</strong> • PIN inicial: <strong className="text-slate-700">1234</strong>
               </div>
             </div>
           )}
@@ -1342,7 +1320,17 @@ export default function PokemonBankApp() {
                     </button>
                   </div>
 
-                  <div className="flex justify-center mt-auto">
+                  <div className="flex justify-center gap-[4%] mt-auto">
+                    <button
+                      onClick={() => {
+                        playSound("beep");
+                        reiniciarRetiro();
+                        setActiveScreen("main");
+                      }}
+                      className="px-[5%] py-[1.2%] rounded-lg bg-white hover:bg-slate-50 border border-[#548092] font-orbitron font-black text-[clamp(10px,1.15vw,16px)] cursor-pointer transition-colors active:scale-95"
+                    >
+                      ← Menú principal
+                    </button>
                     <button
                       onClick={() => iniciarRetiro(withdrawAmount)}
                       className="flex items-center gap-2 px-[6%] py-[1.2%] rounded-lg bg-[#00d84a] hover:bg-[#00c043] border border-[#0a8a35] font-orbitron font-black text-[clamp(10px,1.15vw,16px)] cursor-pointer transition-colors active:scale-95"

@@ -236,7 +236,12 @@ export async function mostrarDialogoError(titulo: string, mensaje: string): Prom
     title: titulo,
     text: mensaje,
     icon: "error",
-    button: "Entendido",
+    buttons: {
+      confirm: {
+        text: "Entendido",
+        visible: true,
+      },
+    },
   });
 }
 
@@ -246,7 +251,12 @@ export async function mostrarDialogoExito(titulo: string, mensaje: string): Prom
     title: titulo,
     text: mensaje,
     icon: "success",
-    button: "Aceptar",
+    buttons: {
+      confirm: {
+        text: "Aceptar",
+        visible: true,
+      },
+    },
   });
 }
 

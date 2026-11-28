@@ -1,36 +1,32 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Pokémon Bank ATM - Proyecto de Cátedra (Fase 2)
 
-## Getting Started
+Aplicación web de Cajero Automático (**Pokémon Bank**) desarrollada con Next.js, TypeScript y Tailwind CSS, cumpliendo todos los requerimientos de la **Fase 2**:
 
-First, run the development server:
+## Datos Iniciales del Usuario (LocalStorage)
+
+- **Nombre:** `Ash Ketchum`
+- **PIN:** `1234`
+- **Cuenta:** `0987654321`
+- **Saldo inicial:** `$500.00`
+
+## Características Implementadas
+
+1. **Inicio de Sesión por PIN y LocalStorage (`src/lib/storage-atm.ts`):**
+   - Solicita el ingreso del PIN (`1234`) para acceder al cajero automático.
+   - Muestra el nombre del titular (`Ash Ketchum`), número de cuenta (`0987654321`) y saldo disponible (`$500.00`), con opción de seleccionar la transacción a efectuar o **Salir**.
+   - Persistencia completa de datos del usuario y registro de todas las transacciones en `LocalStorage` en formato JSON.
+2. **Validaciones de Campos (`src/lib/validaciones-atm.ts`):**
+   - Uso de **ValidateJS** (`validate.js`) para validar todos los campos de entrada (PIN de 4 dígitos, montos de depósito, montos de retiro, pago de servicios y configuración de cuenta).
+3. **Interactividad con el Usuario (`src/lib/validaciones-atm.ts`):**
+   - Uso de **SweetAlert** (`sweetalert`) para todos los diálogos interactivos de confirmación, éxito y validación (sin utilizar `alert()` ni `prompt()`).
+4. **Comprobante de Transacciones en PDF (`src/lib/comprobante-pdf.ts`):**
+   - Uso de **jsPDF** (`jspdf`) para generar y descargar comprobantes en formato PDF después de cada transacción y desde el estado de cuenta.
+5. **Gráfico de Transacciones por Tipo (`src/components/GraficaTransaccionesChart.tsx`):**
+   - Uso de **Chart.js** (`chart.js`) para visualizar el número de transacciones realizadas por cada tipo (`Depósitos`, `Retiros` y `Pago de Servicios`).
+
+## Ejecución del Proyecto
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.

@@ -24,6 +24,7 @@ import {
   mostrarDialogoTransaccionPDF,
 } from "@/lib/validaciones-atm";
 import { generarComprobantePDF, generarEstadoCuentaPDF } from "@/lib/comprobante-pdf";
+import GraficaTransaccionesChart from "@/components/GraficaTransaccionesChart";
 
 type ServiceType = "login" | "main" | "depositar" | "consultar" | "retirar" | "pagar" | "historial";
 
@@ -135,61 +136,7 @@ function TecladoPin(props: {
   );
 }
 
-// Gráfica del saldo después de cada transacción
-function GraficaTransacciones({ transacciones }: { transacciones: TransaccionATM[] }) {
-  // De la más vieja a la más nueva
-  const datos = transacciones.slice(0, 5).reverse();
-  if (datos.length === 0) {
-    return <p className="m-auto text-xs text-slate-400 font-orbitron">Sin transacciones</p>;
-  }
-
-  const ancho = 400;
-  const alto = 320;
-  const ejeY = 270;
-  const valores = [datos[0].saldoAnterior, ...datos.map((tx) => tx.saldoPosterior)];
-  const min = Math.min(...valores);
-  const max = Math.max(...valores);
-  const y = (v: number) => (max === min ? ejeY / 2 : ejeY - 35 - ((v - min) / (max - min)) * (ejeY - 75));
-  const x = (i: number) => 50 + i * ((ancho - 90) / Math.max(datos.length - 1, 1));
-
-  const puntos = datos.map((tx, i) => ({
-    x: x(i),
-    y: y(tx.saldoPosterior),
-    monto: tx.saldoPosterior - tx.saldoAnterior,
-    id: tx.id,
-  }));
-  const linea = [`0,${y(datos[0].saldoAnterior)}`, ...puntos.map((p) => `${p.x},${p.y}`)].join(" ");
-
-  return (
-    <svg viewBox={`0 0 ${ancho} ${alto}`} className="w-full h-full" role="img" aria-label="Gráfica de transacciones">
-      <polyline points={linea} fill="none" stroke="black" strokeWidth="2" />
-      <line x1="0" y1={ejeY} x2={ancho} y2={ejeY} stroke="black" strokeWidth="3" />
-      {puntos.map((p) => {
-        const color = p.monto >= 0 ? "#00e33a" : "#ff1a1a";
-        return (
-          <g key={p.id}>
-            <line x1={p.x} y1={ejeY - 7} x2={p.x} y2={ejeY + 7} stroke="black" strokeWidth="2" />
-            <circle cx={p.x} cy={p.y} r="11" fill={color} />
-            <text
-              x={p.x}
-              y={ejeY + 28}
-              textAnchor="middle"
-              fontSize="11"
-              fontWeight="700"
-              fill={color}
-              stroke="black"
-              strokeWidth="0.6"
-              className="font-orbitron"
-            >
-              $ {p.monto.toFixed(2)}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
+// Componente principal del Cajero Automático Pokémon Bank (Fase 2)
 export default function PokemonBankApp() {
   const [activeScreen, setActiveScreen] = useState<ServiceType>("login");
   const [loginPin, setLoginPin] = useState<string>("");
@@ -946,13 +893,27 @@ export default function PokemonBankApp() {
                     <h1 className="font-orbitron font-black text-black leading-tight tracking-wider text-[clamp(13px,1.9vw,28px)] uppercase truncate">
                       {cuenta.nombre}
                     </h1>
-                    <button
-                      type="button"
-                      onClick={handleSalir}
-                      className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-orbitron font-bold text-[clamp(9px,1vw,13px)] cursor-pointer transition-colors shadow-xs flex-shrink-0"
-                    >
-                      Salir ➔
-                    </button>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound("beep");
+                          recargarTransacciones();
+                          setActiveScreen("historial");
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-[#548092] hover:bg-[#38677a] text-white font-orbitron font-bold text-[clamp(9px,0.95vw,12px)] cursor-pointer transition-colors shadow-xs"
+                        title="Ver gráfico de transacciones por tipo (Chart.js)"
+                      >
+                        📊 Gráfico
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSalir}
+                        className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-orbitron font-bold text-[clamp(9px,1vw,13px)] cursor-pointer transition-colors shadow-xs"
+                      >
+                        Salir ➔
+                      </button>
+                    </div>
                   </div>
                   <p className="font-sans font-medium text-zinc-800 tracking-wide mt-[1%] text-[clamp(11px,1.4vw,20px)] uppercase">
                     {cuenta.tipoCuenta} • Saldo:{" "}
@@ -1308,8 +1269,8 @@ export default function PokemonBankApp() {
               </div>
 
               <div className="grid grid-cols-[3fr_2fr] gap-[4%] px-[4%] pt-[5%] pb-[3%] flex-1 min-h-0">
-                <div className="border-2 border-black rounded-xl p-[2%] flex min-h-0">
-                  <GraficaTransacciones transacciones={transactions} />
+                <div className="border-2 border-black rounded-xl p-[2.5%] flex min-h-0 bg-white">
+                  <GraficaTransaccionesChart transacciones={transactions} />
                 </div>
 
                 <div className="overflow-y-auto pr-2 min-h-0 [scrollbar-width:thin] [scrollbar-color:#000_transparent]">

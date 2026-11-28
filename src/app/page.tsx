@@ -21,7 +21,9 @@ import {
   mostrarDialogoError,
   mostrarDialogoExito,
   mostrarDialogoConfirmacion,
+  mostrarDialogoTransaccionPDF,
 } from "@/lib/validaciones-atm";
+import { generarComprobantePDF, generarEstadoCuentaPDF } from "@/lib/comprobante-pdf";
 
 type ServiceType = "login" | "main" | "depositar" | "consultar" | "retirar" | "pagar" | "historial";
 
@@ -427,10 +429,13 @@ export default function PokemonBankApp() {
       setActiveReceipt(resultado.transaccion);
       showToast(`¡Depósito exitoso de $${amount.toLocaleString("es-MX", { minimumFractionDigits: 2 })}!`, "success", 3000);
       reiniciarDeposito();
-      await mostrarDialogoExito(
+      const deseaPDF = await mostrarDialogoTransaccionPDF(
         "¡Depósito Exitoso!",
-        `Se depositaron $${amount.toFixed(2)} correctamente.\nNuevo saldo disponible: $${resultado.usuario.saldo.toFixed(2)}`
+        `Se depositaron $${amount.toFixed(2)} correctamente.\nReferencia: ${resultado.transaccion.referencia}\nNuevo saldo disponible: $${resultado.usuario.saldo.toFixed(2)}`
       );
+      if (deseaPDF) {
+        generarComprobantePDF(resultado.transaccion, resultado.usuario);
+      }
     } catch (err: unknown) {
       playSound("error");
       setDepositPin("");
@@ -505,10 +510,13 @@ export default function PokemonBankApp() {
       setActiveReceipt(resultado.transaccion);
       showToast(`¡Retiro de $${withdrawAmount.toLocaleString("es-MX", { minimumFractionDigits: 2 })} exitoso! Tome su efectivo.`, "success", 3500);
       reiniciarRetiro();
-      await mostrarDialogoExito(
+      const deseaPDF = await mostrarDialogoTransaccionPDF(
         "¡Retiro Exitoso!",
-        `Retiro por $${withdrawAmount.toFixed(2)} procesado.\nSaldo restante: $${resultado.usuario.saldo.toFixed(2)}`
+        `Retiro por $${withdrawAmount.toFixed(2)} procesado.\nReferencia: ${resultado.transaccion.referencia}\nSaldo restante: $${resultado.usuario.saldo.toFixed(2)}`
       );
+      if (deseaPDF) {
+        generarComprobantePDF(resultado.transaccion, resultado.usuario);
+      }
     } catch (err: unknown) {
       playSound("error");
       setWithdrawPin("");
@@ -555,10 +563,13 @@ export default function PokemonBankApp() {
       setActiveReceipt(resultado.transaccion);
       showToast(`¡Pago exitoso de ${serv.nombre} por $${costo.toLocaleString("es-MX", { minimumFractionDigits: 2 })}!`, "success", 3000);
       setMontoServicio("");
-      await mostrarDialogoExito(
+      const deseaPDF = await mostrarDialogoTransaccionPDF(
         "¡Pago de Servicio Completado!",
-        `Servicio: ${serv.nombre} (${serv.institucion})\nMonto pagado: $${costo.toFixed(2)}\nNuevo saldo: $${resultado.usuario.saldo.toFixed(2)}`
+        `Servicio: ${serv.nombre} (${serv.institucion})\nReferencia: ${resultado.transaccion.referencia}\nMonto pagado: $${costo.toFixed(2)}\nNuevo saldo: $${resultado.usuario.saldo.toFixed(2)}`
       );
+      if (deseaPDF) {
+        generarComprobantePDF(resultado.transaccion, resultado.usuario);
+      }
     } catch (err: unknown) {
       playSound("error");
       const msg = err instanceof Error ? err.message : "Error al procesar el pago";
@@ -1264,12 +1275,13 @@ export default function PokemonBankApp() {
                   </button>
                   <button
                     onClick={() => {
-                      playSound("beep");
-                      setActiveReceipt(transactions[0] || null);
+                      playSound("success");
+                      generarEstadoCuentaPDF(cuenta, transactions);
+                      showToast("Estado de cuenta generado en PDF con jsPDF.", "success");
                     }}
                     className="bg-[#548092] hover:bg-[#38677a] text-white px-3 py-1 rounded font-orbitron font-bold text-[10px] tracking-wider transition-colors cursor-pointer"
                   >
-                    🖨 IMPRIMIR SALDO
+                    📄 IMPRIMIR SALDO (PDF)
                   </button>
                 </div>
               </div>
@@ -1630,11 +1642,12 @@ export default function PokemonBankApp() {
               <button
                 onClick={() => {
                   playSound("success");
-                  if (typeof window !== "undefined") window.print();
+                  generarComprobantePDF(activeReceipt, cuenta);
+                  showToast("Comprobante PDF descargado correctamente.", "success");
                 }}
                 className="flex-1 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-orbitron font-bold text-xs rounded transition-colors cursor-pointer"
               >
-                🖨 Imprimir
+                📄 Descargar PDF
               </button>
             </div>
           </div>

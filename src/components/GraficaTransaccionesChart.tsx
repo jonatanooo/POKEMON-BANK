@@ -9,13 +9,11 @@ import {
   CategoryScale,
   LinearScale,
   Tooltip,
-  Legend,
-  Title,
   Filler,
 } from "chart.js";
 import type { TransaccionATM } from "@/lib/atm-service";
 
-// Registro de los controladores y elementos de Chart.js para el Polígono de Frecuencias
+// Registro de los elementos de Chart.js
 Chart.register(
   LineController,
   LineElement,
@@ -23,8 +21,6 @@ Chart.register(
   CategoryScale,
   LinearScale,
   Tooltip,
-  Legend,
-  Title,
   Filler
 );
 
@@ -33,54 +29,75 @@ interface PropsGrafica {
 }
 
 /**
- * Componente que renderiza un Polígono de Frecuencias con Chart.js
- * para mostrar el número de transacciones realizadas por cada tipo
- * (Depósitos, Retiros y Pago de Servicios).
+ * Gráfico en Chart.js que muestra el dinero / movimiento de cada transacción
+ * en el momento en que se realizó, con las fechas en el eje inferior.
  */
 export default function GraficaTransaccionesChart({ transacciones }: PropsGrafica) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const chartInstanceRef = useRef<Chart | null>(null);
 
-  // Conteo de frecuencia (número de transacciones realizadas por cada tipo)
-  const totalDepositos = transacciones.filter((tx) => tx.tipo === "DEPOSITO").length;
-  const totalRetiros = transacciones.filter((tx) => tx.tipo === "RETIRO").length;
-  const totalPagos = transacciones.filter((tx) => tx.tipo === "PAGO_SERVICIO").length;
-  const totalTransacciones = totalDepositos + totalRetiros + totalPagos;
+  // Ordenar de la más antigua a la más reciente para mostrar la evolución por fecha
+  const datos = [...transacciones].slice(0, 8).reverse();
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // Destruir instancia previa de Chart.js antes de actualizar el polígono
     if (chartInstanceRef.current) {
       chartInstanceRef.current.destroy();
       chartInstanceRef.current = null;
     }
 
+    if (datos.length === 0) return;
+
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+
+    // Fechas en el eje X inferior y montos/dinero de la transacción en cada punto
+    const etiquetasFechas = datos.map((tx) => tx.fecha);
+    const montosConSigno = datos.map((tx) =>
+      Number((tx.saldoPosterior - tx.saldoAnterior).toFixed(2))
+    );
+    const saldosEnMomento = datos.map((tx) => Number(tx.saldoPosterior.toFixed(2)));
+    const coloresPuntos = montosConSigno.map((m) => (m >= 0 ? "#00e33a" : "#ff1a1a"));
+
+    // Plugin de Chart.js para dibujar el monto de la transacción ($ +200.00 / $ -60.00) en cada punto
+    const pluginEtiquetasMonto = {
+      id: "etiquetasMontoTransaccion",
+      afterDatasetsDraw(chart: Chart) {
+        const { ctx: c } = chart;
+        const meta = chart.getDatasetMeta(0);
+        c.save();
+        c.font = "bold 10px Orbitron, sans-serif";
+        c.textAlign = "center";
+
+        meta.data.forEach((elemento, index) => {
+          const monto = montosConSigno[index];
+          const texto = `${monto >= 0 ? "+$" : "-$"}${Math.abs(monto).toFixed(2)}`;
+          c.fillStyle = monto >= 0 ? "#059669" : "#dc2626";
+          c.fillText(texto, elemento.x, elemento.y - 12);
+        });
+
+        c.restore();
+      },
+    };
 
     chartInstanceRef.current = new Chart(ctx, {
       type: "line",
       data: {
-        labels: ["Depósitos", "Retiros", "Pago de Servicios"],
+        labels: etiquetasFechas,
         datasets: [
           {
-            label: "Frecuencia de Transacciones",
-            data: [totalDepositos, totalRetiros, totalPagos],
+            label: "Dinero en cuenta ($)",
+            data: saldosEnMomento,
             borderColor: "#0f172a",
-            backgroundColor: "rgba(84, 128, 146, 0.25)",
-            pointBackgroundColor: [
-              "#10b981", // Verde - Depósitos
-              "#f59e0b", // Ámbar - Retiros
-              "#4f46e5", // Índigo - Pago de Servicios
-            ],
+            backgroundColor: "rgba(84, 128, 146, 0.18)",
+            pointBackgroundColor: coloresPuntos,
             pointBorderColor: "#0f172a",
             pointBorderWidth: 2,
             pointRadius: 7,
             pointHoverRadius: 9,
             borderWidth: 2.5,
-            // Segmentos rectos entre cada punto de frecuencia (polígono de frecuencias)
             tension: 0,
             fill: true,
           },
@@ -89,31 +106,43 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        layout: {
+          padding: {
+            top: 22,
+            right: 14,
+            left: 6,
+            bottom: 4,
+          },
+        },
         plugins: {
           legend: {
             display: false,
           },
-          title: {
-            display: true,
-            text: "Polígono de Frecuencias - Transacciones por Tipo",
-            color: "#0f172a",
-            font: {
-              family: "Orbitron, sans-serif",
-              size: 10.5,
-              weight: "bold",
+          tooltip: {
+            callbacks: {
+              title(items) {
+                const idx = items[0]?.dataIndex ?? 0;
+                return `${datos[idx]?.descripcion ?? "Transacción"} (${datos[idx]?.fecha ?? ""})`;
+              },
+              label(item) {
+                const idx = item.dataIndex;
+                const monto = montosConSigno[idx];
+                const saldo = saldosEnMomento[idx];
+                const signo = monto >= 0 ? "+" : "-";
+                return [
+                  `Transacción: ${signo}$${Math.abs(monto).toFixed(2)}`,
+                  `Saldo en ese momento: $${saldo.toFixed(2)}`,
+                ];
+              },
             },
           },
         },
         scales: {
           y: {
-            beginAtZero: true,
             ticks: {
-              stepSize: 1,
-              precision: 0,
-            },
-            title: {
-              display: true,
-              text: "Frecuencia (N.°)",
+              callback(value) {
+                return `$${value}`;
+              },
               font: {
                 family: "Orbitron, sans-serif",
                 size: 9,
@@ -123,14 +152,17 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
           x: {
             offset: true,
             ticks: {
+              maxRotation: 25,
+              minRotation: 0,
               font: {
                 family: "Orbitron, sans-serif",
-                size: 9,
+                size: 8.5,
               },
             },
           },
         },
       },
+      plugins: [pluginEtiquetasMonto],
     });
 
     return () => {
@@ -139,33 +171,19 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
         chartInstanceRef.current = null;
       }
     };
-  }, [totalDepositos, totalRetiros, totalPagos]);
+  }, [datos]);
+
+  if (datos.length === 0) {
+    return (
+      <p className="m-auto text-xs text-slate-400 font-orbitron">
+        Sin transacciones registradas
+      </p>
+    );
+  }
 
   return (
-    <div className="w-full h-full flex flex-col justify-between">
-      {/* Resumen de frecuencias por tipo y total */}
-      <div className="flex items-center justify-between gap-1 mb-1.5 flex-wrap">
-        <div className="flex items-center gap-1.5 text-[10px] font-orbitron font-bold">
-          <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">
-            Depósitos: {totalDepositos}
-          </span>
-          <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
-            Retiros: {totalRetiros}
-          </span>
-          <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 border border-indigo-300">
-            Servicios: {totalPagos}
-          </span>
-        </div>
-
-        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-300 text-[10px] font-orbitron font-bold">
-          Total: {totalTransacciones}
-        </span>
-      </div>
-
-      {/* Lienzo del Polígono de Frecuencias en Chart.js */}
-      <div className="relative flex-1 min-h-[150px] w-full">
-        <canvas ref={canvasRef} aria-label="Polígono de frecuencias de transacciones por tipo" />
-      </div>
+    <div className="relative w-full h-full flex-1 min-h-[170px]">
+      <canvas ref={canvasRef} aria-label="Gráfica de transacciones por fecha y monto" />
     </div>
   );
 }

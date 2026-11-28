@@ -115,7 +115,7 @@ function TecladoPin(props: {
         ))}
       </div>
 
-      <p className="text-[10px] text-slate-400 font-mono mb-2">El PIN se valida con la base de datos</p>
+      <p className="text-[10px] text-slate-400 font-mono mb-2">El PIN se valida con LocalStorage</p>
 
       <div className="flex gap-2 justify-center">
         <button
@@ -907,7 +907,7 @@ export default function PokemonBankApp() {
 
               <div className="w-full pt-[0.5%]">
                 <h2 className="font-orbitron font-extrabold text-black text-[clamp(12px,1.75vw,25px)]">
-                  ¿Que servicio necesitar realizar?
+                  ¿Qué servicio necesita realizar?
                 </h2>
               </div>
 

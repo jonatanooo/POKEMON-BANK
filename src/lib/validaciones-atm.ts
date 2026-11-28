@@ -250,6 +250,21 @@ export async function mostrarDialogoExito(titulo: string, mensaje: string): Prom
   });
 }
 
+// Diálogo SweetAlert posterior a una transacción que permite imprimir/descargar el comprobante PDF
+export async function mostrarDialogoTransaccionPDF(
+  titulo: string,
+  mensaje: string
+): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  const descargar = await swal({
+    title: titulo,
+    text: `${mensaje}\n\n¿Desea descargar e imprimir su comprobante en formato PDF?`,
+    icon: "success",
+    buttons: ["Ver en pantalla", "📄 Descargar PDF"],
+  });
+  return Boolean(descargar);
+}
+
 export async function mostrarDialogoConfirmacion(
   titulo: string,
   mensaje: string,

@@ -3,29 +3,25 @@
 import { useEffect, useRef } from "react";
 import {
   Chart,
-  LineController,
-  LineElement,
-  PointElement,
+  BarController,
+  BarElement,
   CategoryScale,
   LinearScale,
   Tooltip,
   Legend,
   Title,
-  Filler,
 } from "chart.js";
 import type { TransaccionATM } from "@/lib/atm-service";
 
-// Registro de los controladores y elementos de Chart.js para el gráfico de Ojiva
+// Registro de los controladores y elementos de Chart.js para el Histograma
 Chart.register(
-  LineController,
-  LineElement,
-  PointElement,
+  BarController,
+  BarElement,
   CategoryScale,
   LinearScale,
   Tooltip,
   Legend,
-  Title,
-  Filler
+  Title
 );
 
 interface PropsGrafica {
@@ -33,29 +29,25 @@ interface PropsGrafica {
 }
 
 /**
- * Componente que renderiza un Diagrama de Ojiva (frecuencia acumulada y por tipo)
- * utilizando Chart.js para mostrar las transacciones realizadas por cada tipo
- * (Depósitos, Retiros y Pagos de Servicios).
+ * Componente que renderiza un Histograma de Frecuencias con Chart.js
+ * para mostrar el número de transacciones realizadas por cada tipo
+ * (Depósitos, Retiros y Pago de Servicios).
  */
 export default function GraficaTransaccionesChart({ transacciones }: PropsGrafica) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const chartInstanceRef = useRef<Chart | null>(null);
 
-  // Conteo del número de transacciones realizadas según cada tipo
+  // Conteo de frecuencia de transacciones según cada tipo
   const totalDepositos = transacciones.filter((tx) => tx.tipo === "DEPOSITO").length;
   const totalRetiros = transacciones.filter((tx) => tx.tipo === "RETIRO").length;
   const totalPagos = transacciones.filter((tx) => tx.tipo === "PAGO_SERVICIO").length;
-
-  // Frecuencia acumulada para el diagrama de Ojiva (parte desde 0 y acumula cada clase/tipo)
-  const acumDepositos = totalDepositos;
-  const acumRetiros = acumDepositos + totalRetiros;
-  const acumPagos = acumRetiros + totalPagos;
+  const totalTransacciones = totalDepositos + totalRetiros + totalPagos;
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // Destruir instancia previa de Chart.js antes de actualizar
+    // Destruir instancia previa de Chart.js antes de actualizar el histograma
     if (chartInstanceRef.current) {
       chartInstanceRef.current.destroy();
       chartInstanceRef.current = null;
@@ -65,37 +57,27 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
     if (!ctx) return;
 
     chartInstanceRef.current = new Chart(ctx, {
-      type: "line",
+      type: "bar",
       data: {
-        labels: ["Inicio", "Depósitos", "Retiros", "Pago de Servicios"],
+        labels: ["Depósitos", "Retiros", "Pago de Servicios"],
         datasets: [
           {
-            label: "Ojiva (Frecuencia Acumulada)",
-            data: [0, acumDepositos, acumRetiros, acumPagos],
-            borderColor: "#d33f3f",
-            backgroundColor: "rgba(211, 63, 63, 0.16)",
-            pointBackgroundColor: ["#64748b", "#10b981", "#f59e0b", "#4f46e5"],
-            pointBorderColor: "#0f172a",
-            pointBorderWidth: 2,
-            pointRadius: 6,
-            pointHoverRadius: 8,
-            borderWidth: 3,
-            tension: 0.25,
-            fill: true,
-          },
-          {
-            label: "Frecuencia por Tipo",
-            data: [0, totalDepositos, totalRetiros, totalPagos],
-            borderColor: "#2f677d",
-            backgroundColor: "rgba(47, 103, 125, 0.1)",
-            pointBackgroundColor: "#2f677d",
-            pointBorderColor: "#0f172a",
-            pointBorderWidth: 1.5,
-            pointRadius: 4.5,
-            borderDash: [5, 4],
+            label: "Frecuencia de Transacciones",
+            data: [totalDepositos, totalRetiros, totalPagos],
+            backgroundColor: [
+              "rgba(16, 185, 129, 0.85)", // Verde esmeralda - Depósitos
+              "rgba(245, 158, 11, 0.85)", // Ámbar - Retiros
+              "rgba(79, 70, 229, 0.85)",  // Índigo - Pago de Servicios
+            ],
+            borderColor: [
+              "#0f172a",
+              "#0f172a",
+              "#0f172a",
+            ],
             borderWidth: 2,
-            tension: 0.15,
-            fill: false,
+            // Configuración de barras contiguas propia de un histograma
+            categoryPercentage: 1.0,
+            barPercentage: 1.0,
           },
         ],
       },
@@ -104,19 +86,11 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
         maintainAspectRatio: false,
         plugins: {
           legend: {
-            display: true,
-            position: "bottom",
-            labels: {
-              boxWidth: 12,
-              font: {
-                family: "Orbitron, sans-serif",
-                size: 9,
-              },
-            },
+            display: false,
           },
           title: {
             display: true,
-            text: "Diagrama de Ojiva - Transacciones por Tipo",
+            text: "Histograma de Transacciones por Tipo",
             color: "#0f172a",
             font: {
               family: "Orbitron, sans-serif",
@@ -134,7 +108,7 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
             },
             title: {
               display: true,
-              text: "N.° Acumulado",
+              text: "Frecuencia (N.°)",
               font: {
                 family: "Orbitron, sans-serif",
                 size: 9,
@@ -142,6 +116,9 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
             },
           },
           x: {
+            grid: {
+              offset: false,
+            },
             ticks: {
               font: {
                 family: "Orbitron, sans-serif",
@@ -159,11 +136,11 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
         chartInstanceRef.current = null;
       }
     };
-  }, [totalDepositos, totalRetiros, totalPagos, acumDepositos, acumRetiros, acumPagos]);
+  }, [totalDepositos, totalRetiros, totalPagos]);
 
   return (
     <div className="w-full h-full flex flex-col justify-between">
-      {/* Resumen de frecuencias por tipo y total acumulado */}
+      {/* Resumen de frecuencias por tipo y total */}
       <div className="flex items-center justify-between gap-1 mb-1.5 flex-wrap">
         <div className="flex items-center gap-1.5 text-[10px] font-orbitron font-bold">
           <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">
@@ -177,14 +154,14 @@ export default function GraficaTransaccionesChart({ transacciones }: PropsGrafic
           </span>
         </div>
 
-        <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 text-[10px] font-orbitron font-bold">
-          Total Acumulado: {acumPagos}
+        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-300 text-[10px] font-orbitron font-bold">
+          Total: {totalTransacciones}
         </span>
       </div>
 
-      {/* Lienzo del diagrama de Ojiva en Chart.js */}
+      {/* Lienzo del Histograma en Chart.js */}
       <div className="relative flex-1 min-h-[150px] w-full">
-        <canvas ref={canvasRef} aria-label="Diagrama de ojiva de transacciones por tipo" />
+        <canvas ref={canvasRef} aria-label="Histograma de transacciones por tipo" />
       </div>
     </div>
   );
